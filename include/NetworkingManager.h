@@ -47,6 +47,8 @@ private:
     Preferences preferences;
     AsyncUDP udp;
     bool connected;
+    bool listening = false;
+    bool startListening();
     unsigned long lastPacketTime;
     unsigned long lastRTPRequestTime;
     unsigned long connectionStartTime;

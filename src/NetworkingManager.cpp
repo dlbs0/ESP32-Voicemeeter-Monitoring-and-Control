@@ -81,23 +81,34 @@ bool NetworkingManager::begin()
     Serial.print("Destination IP set to: ");
     Serial.println(DEST_IP);
 
-    if (udp.listen(LOCAL_PORT))
-    {
-        Serial.println("UDP connected");
-        udp.onPacket([this](AsyncUDPPacket packet)
-                     { handleUDPPacket(packet); });
+    return startListening();
+}
+
+bool NetworkingManager::startListening()
+{
+    if (listening)
         return true;
-    }
-    else
+    if (!udp.listen(LOCAL_PORT))
     {
-        Serial.println("UDP connection failed");
+        Serial.println("UDP listen failed, will retry");
         return false;
     }
+    Serial.println("UDP connected");
+    udp.onPacket([this](AsyncUDPPacket packet)
+                 { handleUDPPacket(packet); });
+    listening = true;
+    return true;
 }
 
 void NetworkingManager::update()
 {
-    if (millis() - lastRTPRequestTime > 10000 || lastRTPRequestTime == 0)
+    if (!startListening())
+        return; // retried every loop until the socket comes up
+
+    // Until data is flowing, retry every second: the first packet can be lost (e.g. ARP
+    // not yet resolved after a long sleep). Once connected, refresh every 10s.
+    const unsigned long rtpInterval = connected ? 10000 : 1000;
+    if (millis() - lastRTPRequestTime > rtpInterval || lastRTPRequestTime == 0)
     {
         // need to keep sending requests for more realtime data
         std::vector<uint8_t> rtp_packet = createRTPPacket();
